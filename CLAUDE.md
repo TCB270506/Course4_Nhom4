@@ -15,7 +15,7 @@ Problem: `docs/problem-statement.md`. Implemented so far: US-01 (CRUD for Task).
 - Validation: zod (server side, in `server/src/schemas/`)
 - Monorepo: npm workspaces (`client`, `server`); `concurrently` runs both in `npm run dev`
 - Node >= 20.12 (server loads `server/.env` with `process.loadEnvFile`, no dotenv)
-- Tests: not set up yet (Session 4)
+- Tests: Vitest (+ Supertest for the API, Testing Library + jsdom for React), Playwright for E2E in `/e2e`. CI: `.github/workflows/ci.yml`
 
 ## Commands
 Run from the repo root. First time: copy `server/.env.example` to `server/.env`.
@@ -28,7 +28,11 @@ npm run db:migrate -- --name <change>      # = prisma migrate dev in server/
 npm run db:studio                          # open Prisma Studio
 npm run typecheck                          # tsc for server + client
 npm run build                              # build server + client
-# npm test / npm run lint: not set up yet (Session 4)
+npm test                                   # unit + API tests (server + client)
+npx vitest run server/tests/tasks.test.ts  # one test file
+npm run test:e2e                           # Playwright E2E, starts both dev servers itself
+npx playwright test --ui                   # E2E with UI
+# npm run lint: not set up yet
 ```
 
 ## Project structure
@@ -41,6 +45,8 @@ npm run build                              # build server + client
 - `server/src/schemas/` – zod schemas (`task.ts`)
 - `server/src/db.ts` – shared PrismaClient
 - `server/prisma/migrations/` – committed migration history
+- `server/tests/` – API tests (Supertest); `server/tests/unit/` – unit tests (zod schemas)
+- `client/src/**/*.test.tsx` – React component tests; `e2e/` – Playwright tests
 - `docs/` – problem statement, PRD, test results
 - `Templates/` – course templates; `.github/pull_request_template.md` – PR template
 
@@ -58,7 +64,7 @@ npm run build                              # build server + client
 
 ## Workflow rules for the agent
 - For any change bigger than one file: **propose a plan and the list of files first** and wait for approval.
-- Once tests exist (Session 4): write or update tests with every feature; run `npm test` before saying you are done.
+- Write or update tests with every feature; run `npm test` (and `npm run test:e2e` for UI changes) before saying you are done.
 - Never commit directly to `main`; work on a feature branch and open a PR. Never run `git push --force`.
 - Never read, print, create or commit `.env` files or secrets. Use `.env.example` for new variables.
 - Do not add npm dependencies without asking first and explaining why.
@@ -74,6 +80,13 @@ npm run build                              # build server + client
 - Row-level updates send only the changed field (e.g. `PUT { status }`), never the whole task.
 - If something is unclear in the PRD, ask instead of guessing.
 - Keep this file up to date when commands or stack change.
+
+## Testing rules
+- Never change or delete tests to make them pass without asking. If a test looks wrong, stop and explain.
+- Never hard-code values from test data in application code; no `NODE_ENV === "test"` branches.
+- Tests use `server/.env.test` (`test.db`), never the dev database. Server test files run one after another.
+- Each AC in the PRD gets at least one test named `"ACn: ..."`; check side effects (DB count / GET again), not only the status.
+- New user-facing inputs need a `<label>` or `aria-label` so tests can use `getByLabel` / `getByRole`.
 
 ## Security rules (added in Session 7)
 - …

@@ -11,10 +11,14 @@
     "build": "npm run build -w server && npm run build -w client",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
     "db:migrate": "npm run db:migrate -w server",
-    "db:studio": "npm run db:studio -w server"
+    "db:studio": "npm run db:studio -w server",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "@playwright/test": "^1.65.2",
+    "concurrently": "^10.0.7",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.12"
