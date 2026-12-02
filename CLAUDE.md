@@ -65,6 +65,13 @@ npm run build                              # build server + client
 - After changing `schema.prisma`, stop `npm run dev` first (Windows locks the Prisma engine -> EPERM),
   then run `npm run db:migrate -- --name <change>` and commit the migration.
 - Only implement what is asked. List suggestions separately.
+- Plan → Build → Verify (Lab 03): save the approved plan in `docs/notes/us-XX.md`, implement **one plan step at a time**,
+  stop after each step and say how to verify it; tick the step in the notes file. One story = one branch = one PR.
+- Before planning a story, check what already exists on `main` (fields, routes, UI) and list only the gap.
+- Stage with `git add -A` (not `git commit -am`) so new files are included; check `git status` after committing.
+- `<input type="date">` gives `value === ""` for an impossible date (e.g. 31/02): check `validity.badInput`
+  before treating `""` as "no due date".
+- Row-level updates send only the changed field (e.g. `PUT { status }`), never the whole task.
 - If something is unclear in the PRD, ask instead of guessing.
 - Keep this file up to date when commands or stack change.
 
