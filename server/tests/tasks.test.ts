@@ -74,12 +74,17 @@ describe("US-01 – GET / PUT / DELETE /api/tasks/:id", () => {
     expect(await prisma.task.count()).toBe(0);
   });
 
-  it("AC5: DELETE removes the task", async () => {
+  it("AC5: DELETE removes the task and GET /api/tasks/:id then returns 404", async () => {
     const task = await prisma.task.create({ data: { title: "Chuẩn bị slide" } });
+    const other = await prisma.task.create({ data: { title: "Giữ lại" } });
 
     const res = await request(app).delete(`/api/tasks/${task.id}`);
 
     expect(res.status).toBe(204);
+    const after = await request(app).get(`/api/tasks/${task.id}`);
+    expect(after.status).toBe(404);
+    expect(await prisma.task.count()).toBe(1); // only the deleted task is gone
+    expect(await prisma.task.findUnique({ where: { id: other.id } })).not.toBeNull();
   });
 });
 
