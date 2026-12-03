@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   STATUS_LABELS,
   createTask,
@@ -25,6 +25,10 @@ const toDraft = (t: Task): Draft => ({
   status: t.status,
 });
 
+// A half-typed or impossible date (e.g. 31/02/2026) gives value "" plus badInput,
+// which the API would read as "no due date" (US-02 AC2).
+const hasInvalidDate = (input: HTMLInputElement | null) => input?.validity.badInput ?? false;
+
 const formatDate = (iso: string | null) => {
   if (!iso) return "—";
   const [y, m, d] = iso.slice(0, 10).split("-");
@@ -43,6 +47,9 @@ export function TasksPage() {
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editError, setEditError] = useState<string | null>(null);
 
+  const newDueDateRef = useRef<HTMLInputElement>(null);
+  const editDueDateRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     listTasks()
       .then(setTasks)
@@ -54,6 +61,10 @@ export function TasksPage() {
     e.preventDefault();
     if (!newTask.title.trim()) {
       setCreateError("Title is required"); // no request is sent (US-01 AC2)
+      return;
+    }
+    if (hasInvalidDate(newDueDateRef.current)) {
+      setCreateError("Due date is invalid"); // no request is sent (US-02 AC2)
       return;
     }
     try {
@@ -75,6 +86,10 @@ export function TasksPage() {
   async function handleSave(id: number) {
     if (!editDraft.title.trim()) {
       setEditError("Title is required");
+      return;
+    }
+    if (hasInvalidDate(editDueDateRef.current)) {
+      setEditError("Due date is invalid");
       return;
     }
     try {
@@ -125,6 +140,7 @@ export function TasksPage() {
           <label>
             Due date
             <input
+              ref={newDueDateRef}
               type="date"
               value={newTask.dueDate}
               onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
@@ -170,6 +186,7 @@ export function TasksPage() {
                     maxLength={50}
                   />
                   <input
+                    ref={editDueDateRef}
                     aria-label="Due date"
                     type="date"
                     value={editDraft.dueDate}
