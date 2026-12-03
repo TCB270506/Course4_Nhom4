@@ -15,7 +15,7 @@ Problem: `docs/problem-statement.md`. Implemented so far: US-01 (CRUD for Task).
 - Validation: zod (server side, in `server/src/schemas/`)
 - Monorepo: npm workspaces (`client`, `server`); `concurrently` runs both in `npm run dev`
 - Node >= 20.12 (server loads `server/.env` with `process.loadEnvFile`, no dotenv)
-- Tests: not set up yet (Session 4)
+- Tests: Vitest (server: + Supertest; client: + Testing Library/jsdom), Playwright for E2E; CI in `.github/workflows/ci.yml`
 
 ## Commands
 Run from the repo root. First time: copy `server/.env.example` to `server/.env`.
@@ -28,8 +28,18 @@ npm run db:migrate -- --name <change>      # = prisma migrate dev in server/
 npm run db:studio                          # open Prisma Studio
 npm run typecheck                          # tsc for server + client
 npm run build                              # build server + client
-# npm test / npm run lint: not set up yet (Session 4)
+npm test                                   # unit + API tests (server + client, Vitest)
+npx vitest run server/tests/tasks.test.ts  # one test file
+npm run test:e2e                           # Playwright E2E (starts the app itself on e2e.db)
+npx playwright test --ui                   # E2E with UI
 ```
+
+## Testing rules
+- Never change or delete tests to make them pass without asking. If a test looks wrong, stop and explain.
+- Never hard-code values from test data in application code; no `NODE_ENV === "test"` branches.
+- Server tests use `server/prisma/test.db` (set in `server/vitest.config.ts`), E2E uses `e2e.db`; never the dev DB.
+- Put the AC id in the test name (`"AC2: ..."`); check both the response and the DB side effect.
+- Server tests: `server/tests/*.test.ts` (import `app` from `../src/app.js`). Client: `client/src/**/*.test.tsx`. E2E: `e2e/*.spec.ts` with role/label locators, no CSS selectors.
 
 ## Project structure
 - `client/src/pages/` – one file per page (`TasksPage.tsx`)
@@ -58,7 +68,7 @@ npm run build                              # build server + client
 
 ## Workflow rules for the agent
 - For any change bigger than one file: **propose a plan and the list of files first** and wait for approval.
-- Once tests exist (Session 4): write or update tests with every feature; run `npm test` before saying you are done.
+- Write or update tests with every feature; run `npm test` before saying you are done.
 - Never commit directly to `main`; work on a feature branch and open a PR. Never run `git push --force`.
 - Never read, print, create or commit `.env` files or secrets. Use `.env.example` for new variables.
 - Do not add npm dependencies without asking first and explaining why.

@@ -19,3 +19,9 @@ dist/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# test databases and Playwright output
+server/prisma/test.db*
+server/prisma/e2e.db*
+test-results/
+playwright-report/
