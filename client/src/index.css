@@ -61,5 +61,8 @@ button.danger { background: #fff; color: #cf222e; border-color: #cf222e; }
 .actions { display: flex; gap: 6px; }
 
 .status { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: #eaeef2; }
+select.status { border-color: transparent; cursor: pointer; }
+select.status:disabled { opacity: 0.6; cursor: progress; }
+.row-error { flex-basis: 100%; margin: 0; }
 .status-in_progress { background: #fff1c2; }
 .status-done { background: #d3f5dc; }

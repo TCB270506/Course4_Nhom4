@@ -36,6 +36,10 @@ export function TasksPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Inline status selector on each row (US-03)
+  const [savingStatusId, setSavingStatusId] = useState<number | null>(null);
+  const [statusError, setStatusError] = useState<{ id: number; message: string } | null>(null);
+
   const [newTask, setNewTask] = useState<Draft>(EMPTY_DRAFT);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -93,6 +97,21 @@ export function TasksPage() {
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
     } catch (err) {
       alert((err as Error).message);
+    }
+  }
+
+  async function handleStatusChange(task: Task, status: TaskStatus) {
+    setSavingStatusId(task.id);
+    setStatusError(null);
+    try {
+      // Send only the status so other fields are never overwritten.
+      const updated = await updateTask(task.id, { status });
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
+    } catch (err) {
+      // The select is controlled by task.status, so it falls back to the old value.
+      setStatusError({ id: task.id, message: (err as Error).message });
+    } finally {
+      setSavingStatusId(null);
     }
   }
 
@@ -209,9 +228,19 @@ export function TasksPage() {
                     {task.assignee ?? "Chưa giao"} · Hạn: {formatDate(task.dueDate)}
                   </span>
                 </div>
-                <span className={`status status-${task.status}`}>
-                  {STATUS_LABELS[task.status]}
-                </span>
+                <select
+                  aria-label={`Status of ${task.title}`}
+                  className={`status status-${task.status}`}
+                  value={task.status}
+                  disabled={savingStatusId === task.id}
+                  onChange={(e) => handleStatusChange(task, e.target.value as TaskStatus)}
+                >
+                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
                 <div className="actions">
                   <button className="secondary" onClick={() => startEdit(task)}>
                     Edit
@@ -220,6 +249,11 @@ export function TasksPage() {
                     Delete
                   </button>
                 </div>
+                {statusError?.id === task.id && (
+                  <p className="error row-error" role="alert">
+                    {statusError.message}
+                  </p>
+                )}
               </li>
             ),
           )}
