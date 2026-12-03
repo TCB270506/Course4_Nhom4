@@ -8,6 +8,7 @@ import {
   type Task,
   type TaskStatus,
 } from "../api/tasks";
+import { NO_FILTERS, assigneeOptions, filterTasks, type TaskFilters } from "../lib/filterTasks";
 
 interface Draft {
   title: string;
@@ -42,6 +43,11 @@ export function TasksPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editError, setEditError] = useState<string | null>(null);
+
+  // US-04: filters apply to the list already loaded (no extra request)
+  const [filters, setFilters] = useState<TaskFilters>(NO_FILTERS);
+  const visibleTasks = filterTasks(tasks, filters);
+  const filtersActive = filters.assignee !== "" || filters.status !== "";
 
   useEffect(() => {
     listTasks()
@@ -140,7 +146,47 @@ export function TasksPage() {
       </form>
 
       <section className="card">
-        <h2>Tasks ({tasks.length})</h2>
+        <h2>Tasks ({visibleTasks.length})</h2>
+        <div className="filters">
+          <label>
+            Filter by assignee
+            <select
+              value={filters.assignee}
+              onChange={(e) => setFilters({ ...filters, assignee: e.target.value })}
+            >
+              <option value="">All</option>
+              {assigneeOptions(tasks).map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Filter by status
+            <select
+              value={filters.status}
+              onChange={(e) =>
+                setFilters({ ...filters, status: e.target.value as TaskStatus | "" })
+              }
+            >
+              <option value="">All</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setFilters(NO_FILTERS)}
+            disabled={!filtersActive}
+          >
+            Clear filters
+          </button>
+        </div>
         {loading && <p>Loading…</p>}
         {loadError && (
           <p className="error" role="alert">
@@ -150,9 +196,12 @@ export function TasksPage() {
         {!loading && !loadError && tasks.length === 0 && (
           <p className="muted">Chưa có task nào.</p>
         )}
+        {tasks.length > 0 && visibleTasks.length === 0 && (
+          <p className="muted">Không có task nào khớp bộ lọc.</p>
+        )}
 
         <ul className="task-list">
-          {tasks.map((task) =>
+          {visibleTasks.map((task) =>
             editingId === task.id ? (
               <li key={task.id} className="task editing">
                 <div className="fields">

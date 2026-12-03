@@ -63,3 +63,7 @@ button.danger { background: #fff; color: #cf222e; border-color: #cf222e; }
 .status { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: #eaeef2; }
 .status-in_progress { background: #fff1c2; }
 .status-done { background: #d3f5dc; }
+
+/* US-04 filter bar */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; flex: 1 1 140px; }
