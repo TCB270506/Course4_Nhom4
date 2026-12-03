@@ -93,7 +93,8 @@ Xem dữ liệu trong DB: `npm run db:studio` (mở giao diện ở http://local
 | Kiểm tra kiểu TypeScript | `npm run typecheck` |
 | Build production | `npm run build` |
 | Migration sau khi sửa `schema.prisma` | `npm run db:migrate -- --name <ten-thay-doi>` |
-| Lint / test | chưa có (Session 4) |
+| Test (unit + API) | `npm test` (dùng `server/prisma/test.db`, không đụng `dev.db`) |
+| Test E2E | `npm run test:e2e` (lần đầu: `npx playwright install chromium`) |
 
 ## 8. Xử lý sự cố
 
