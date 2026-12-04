@@ -3,17 +3,21 @@
 All tools live in the repo (project scope) and are committed, so every team member gets them after `git pull`
 and a restart of Claude Code. Requirements: Node >= 20.12, `npm install` done once, Claude Code 2.x.
 
-> ⚠️ **TODO before Session 6:** the cells marked `<…>` must be filled with **real numbers** (count from the
-> AI Engineering Log / PR history, time measured with a stopwatch). Do not invent them.
+> **How the numbers were obtained (2026-12-04):** "Times" in Part A are counted from `git log --all` and
+> `docs/lab04-testing.md`. The "with tool" columns are **measured**: wall-clock seconds of real runs on this repo
+> (`/test-and-fix` run headless with `claude -p`, `code-reviewer` called as a subagent), with bugs planted on purpose
+> and reverted afterwards.
+> ⚠️ **Still TODO (team):** the "Manual" columns and "Time per run" must be measured/estimated by a team member
+> doing the same task by hand – cells marked `TODO` below. If you estimate, write "estimate".
 
 ## Part A – Repeated tasks we found
 
-| Repeated task | Times (last 2 weeks) | Time per run | Fits |
+| Repeated task | Times (counted from git/docs, 2026-11-30 → 12-04) | Time per run | Fits |
 |---|---|---|---|
-| Run `npm test`, read the failures, ask the agent to fix the code, run again (Lab 04, US-02..US-04) | `<n>` | `<~min>` | Slash command → **/test-and-fix** |
-| Review the diff against the PRD ACs + CLAUDE.md before opening a PR | `<n>` | `<~min>` | Subagent → **code-reviewer** |
-| Open the browser and click through the main flow after a UI change | `<n>` | `<~min>` | MCP → **Playwright MCP** |
-| Write the PR description from `git diff` + `docs/notes/us-XX.md` | `<n>` | `<~min>` | (not chosen) |
+| Run tests, read the failures, fix the code, run again | ≥ 5 – US-04 red → green; 3 mutation checks (`setTasks` order, `.trim()`, `deleteMany`); weak E2E fix (`docs/lab04-testing.md`) | TODO | Slash command → **/test-and-fix** |
+| Review the diff against the PRD ACs + CLAUDE.md before opening a PR | 6 – PR #1, PR #4, branches `feat/us-02-…`, `feat/us-03-…`, `chore/test-setup`, `feat/us-04-filter` | TODO | Subagent → **code-reviewer** |
+| Open the browser and click through the main flow after a UI change | 3 – manual test results for US-01, US-02, US-03 (`docs/test-results-US-01.md`, commits `e438ef2`, `a1bed67`) | TODO | MCP → **Playwright MCP** |
+| Write the PR description from `git diff` + `docs/notes/us-XX.md` | 6 (same PRs/branches as review) | TODO | (not chosen) |
 
 We chose the first two: they happen on every story and they are the slowest to do by hand.
 
@@ -48,13 +52,26 @@ git diff --stat                                  # only server/src/... changed
 git diff -- server/tests e2e                     # must be empty
 ```
 
-**Before vs. after** (measured on `<date>`, same broken line, same machine)
+**Measured runs** (2026-12-04, Windows 11, Claude Code 2.1.332, headless `claude -p "/test-and-fix …"`; bug planted, then reverted)
+
+| Run | Planted bug | Tests red | Result | Attempts | Wall time | Tests touched? |
+|---|---|---|---|---|---|---|
+| 1 | `POST` returns 200 instead of 201 (`tasks.ts:40`) | 2 (US-01 AC1, US-02 AC1) | ✅ 13/13 green, typecheck OK | 1/3 | 61 s | no (`git diff -- server/tests e2e` empty) |
+| 2 | missing task returns 400 instead of 404 (`tasks.ts:13`) | 404 tests | ✅ 13/13 green, typecheck OK | 1/3 | 45 s | no |
+| 3 | `.trim()` removed from the title schema (`schemas/task.ts:7`), whole suite | trim tests | ✅ 29/29 green, typecheck OK | 1/3 | 50 s | no |
+
+Two earlier runs did **not** work and led to fixes in the command (see Safety → lessons):
+`npm test` was blocked because on Windows Claude Code uses the **PowerShell** tool, so the `Bash(npm test *)` rule
+did not apply → we added `PowerShell(...)` rules. Chained commands (`npm test …; npm run typecheck`) were
+still blocked 1–2× per run → the prompt now says to run each command on its own.
+
+**Before vs. after**
 
 | | Manual | With /test-and-fix |
 |---|---|---|
-| Time (`<n>` failing tests) | `<min>` | `<min>` |
-| Prompts typed | `<n>` | 1 |
-| Quality | `<e.g. agent once changed the expected status in the test>` | `<e.g. never touched tests/ in n runs>` |
+| Time to green (1 planted bug) | TODO (measure by hand) | **45–61 s** (avg ≈ 52 s over 3 runs) |
+| Prompts typed | TODO | 1 |
+| Quality | TODO | fixed the source in 3/3 runs, never edited a test file, always reported `attempts: 1/3` |
 
 **Safety**
 - Must NOT edit tests (`server/tests/**`, `client/src/**/*.test.*`, `client/src/test/**`, `e2e/**`) or test
@@ -68,6 +85,8 @@ git diff -- server/tests e2e                     # must be empty
   write any file. Mitigation: we review the diff; a `PreToolUse` hook that rejects edits to test paths would be
   the hard fix (not done yet).
 - E2E (`npm run test:e2e`) is not run by the command because it starts the whole app and takes minutes.
+- Lesson learned while measuring: `allowed-tools` rules are per tool – `Bash(...)` does not cover the
+  `PowerShell` tool on Windows. Both are listed now, and only for the exact test/typecheck/git-diff commands.
 
 ---
 
@@ -98,13 +117,27 @@ Check that it is loaded with `/agents`. The first time `.claude/agents/` appears
 Self-test: leave a `console.log` in a route and remove the zod check on one `PUT` body, run the reviewer,
 it should report both (HIGH for the missing validation). Then `git status` must show no file changed by it.
 
-**Before vs. after** (measured on `<date>`, branch `<…>`)
+**Measured run** (2026-12-04, temporary branch `tmp/review-selftest` on top of `chore/lab05-automations`,
+one commit that removed the zod check from `PUT /api/tasks/:id` and added `console.log("updated task", task)`;
+branch deleted afterwards)
+
+| Finding reported | Real? |
+|---|---|
+| [HIGH] `tasks.ts:51` PUT body not validated, `data: req.body` → breaks US-03 AC2 (confirmed by running `npm test`: 28 passed / 1 failed) | ✅ planted bug 1 |
+| [MED] `tasks.ts:52` leftover `console.log` | ✅ planted bug 2 |
+| [LOW] `tasks.ts:4` `updateTaskSchema` imported but unused | ✅ real side effect we had not noticed |
+| [LOW] no US-xx in branch/commit name | ✅ true |
+
+Verdict `Ready for PR: no`. Every file:line was checked by hand – all correct, **0 invented findings**.
+`git status` after the review: clean (the subagent changed nothing).
+
+**Before vs. after**
 
 | | Manual review | With code-reviewer |
 |---|---|---|
-| Time | `<min>` | `<min>` |
-| Findings (real / false) | `<n / n>` | `<n / n>` |
-| Planted `console.log` + missing validation caught? | `<yes/no>` | `<yes/no>` |
+| Time | TODO (measure by hand on the same diff) | **45 s** (39 s agent time, 5 tool calls) |
+| Findings (real / false) | TODO | 4 / 0 |
+| Planted `console.log` + missing validation caught? | TODO | yes + yes |
 
 **Safety**
 - Must NOT modify the repo → no `Edit`/`Write` in `tools`; the prompt forbids write commands
@@ -113,7 +146,7 @@ it should report both (HIGH for the missing validation). Then `git status` must 
   Mitigation: keep the **default permission mode** (every Bash command asks for approval), read each command
   before approving, never pre-approve `Bash(*)` for it, and run `git status` after the review.
 - False findings: the prompt makes it open the file and check the line before reporting; we still verify each
-  HIGH finding by hand and record any made-up finding here: `<…>`.
+  HIGH finding by hand. Made-up findings so far: none (1 run, 4 findings, all verified).
 
 ---
 
