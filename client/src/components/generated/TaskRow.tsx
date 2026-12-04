@@ -105,12 +105,12 @@ export function TaskRow({
                 aria-hidden="true"
                 className="size-6 shrink-0 rounded-full border border-dashed border-gray-500"
               />
-              <span className="text-gray-500 italic">Chưa giao</span>
+              <span className="text-gray-900 italic">Chưa giao</span>
             </>
           )}
         </div>
 
-        <span aria-hidden="true" className="text-gray-500 md:hidden">
+        <span aria-hidden="true" className="text-gray-900 md:hidden">
           {" · "}
         </span>
 

@@ -87,9 +87,11 @@ npx playwright test --ui                   # E2E with UI
 
 ## UI rules (added in Session 6)
 - Styling: Tailwind CSS v4 (`@tailwindcss/vite`, `@import "tailwindcss"` in `client/src/index.css`, no tailwind.config.js).
-- Use only the tokens in `client/src/styles/tokens.css` for colours, font sizes and spacing
-  (Tailwind classes generated from them, e.g. `bg-primary`, `text-gray-500`, `p-space-4`, or `var(--…)` in CSS).
+- Use only the tokens in `client/src/styles/tokens.css` for colours and font sizes
+  (`bg-primary`, `text-gray-500`, `text-small`, or `var(--…)` in CSS). Tailwind's default palette and sizes are
+  switched off there, so `bg-slate-100` / `text-sm` do not exist. Spacing: Tailwind's 0.25rem scale (`p-4`, `gap-3`).
   No hex codes and no arbitrary values like `text-[#123456]` in components.
+- UI structure: `pages/TasksPage.tsx` holds state and calls `client/src/api/`; `components/generated/` (from v0) only render.
 - Every input has a visible `<label>`. Buttons have text or `aria-label`. Use `<button>`, never `<div onClick>`.
 - Never remove the focus outline (`outline-none`) without a visible replacement.
 - Every list page handles loading, error and empty states.
