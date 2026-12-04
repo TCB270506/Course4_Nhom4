@@ -85,5 +85,17 @@ npx playwright test --ui                   # E2E with UI
 - If something is unclear in the PRD, ask instead of guessing.
 - Keep this file up to date when commands or stack change.
 
+## UI rules (added in Session 6)
+- Styling: Tailwind CSS v4 (`@tailwindcss/vite`, `@import "tailwindcss"` in `client/src/index.css`, no tailwind.config.js).
+- Use only the tokens in `client/src/styles/tokens.css` for colours, font sizes and spacing
+  (Tailwind classes generated from them, e.g. `bg-primary`, `text-gray-500`, `p-space-4`, or `var(--…)` in CSS).
+  No hex codes and no arbitrary values like `text-[#123456]` in components.
+- Every input has a visible `<label>`. Buttons have text or `aria-label`. Use `<button>`, never `<div onClick>`.
+- Never remove the focus outline (`outline-none`) without a visible replacement.
+- Every list page handles loading, error and empty states.
+- Keep the labels used by E2E/component tests ("Title", "Add", "Edit", "Delete", "Save", "Cancel", "Clear filters",
+  "Filter by assignee", "Filter by status", heading "Tasks (n)"); fix the UI, not the locator, if one goes missing.
+- Generated UI code: no Next.js (`"use client"`, `next/link`, `next/image`), no shadcn/ui, no new UI libraries without asking.
+
 ## Security rules (added in Session 7)
 - …

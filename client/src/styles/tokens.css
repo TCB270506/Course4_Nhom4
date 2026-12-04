@@ -1,0 +1,42 @@
+/*
+ * TeamTask design tokens – the ONLY source of colours, font sizes and spacing.
+ * Tailwind v4 reads this @theme block and generates classes from it
+ * (bg-primary, text-gray-500, text-h1, p-space-4 …); plain CSS uses var(--…).
+ * `static` = always emit the CSS variables, even if no Tailwind class uses them yet.
+ * Contrast on white (WCAG AA needs >= 4.5:1 for normal text):
+ *   primary 5.5:1 · gray-500 4.8:1 · gray-900 17.7:1 · danger 6.5:1 · success 5.0:1
+ */
+@theme static {
+  /* Colours */
+  --color-primary: #0f766e;       /* teal 700 – primary button, links, focus ring */
+  --color-primary-hover: #115e59; /* teal 800 */
+  --color-accent: #f59e0b;        /* amber 500 – backgrounds/badges only, never text on white */
+  --color-gray-50: #f9fafb;       /* page background */
+  --color-gray-100: #f3f4f6;      /* "To do" badge, row separators */
+  --color-gray-200: #e5e7eb;      /* borders */
+  --color-gray-500: #6b7280;      /* secondary text */
+  --color-gray-900: #111827;      /* main text */
+  --color-white: #ffffff;         /* cards */
+  --color-danger: #b91c1c;        /* errors, delete, overdue */
+  --color-danger-bg: #fef2f2;     /* overdue row background */
+  --color-warning-bg: #fef3c7;    /* "In progress" badge */
+  --color-success: #15803d;       /* text on success-bg */
+  --color-success-bg: #dcfce7;    /* "Done" badge */
+
+  /* Typography: 2 heading sizes + 1 body size (+ small for meta text) */
+  --text-h1: 1.75rem;   /* 28px */
+  --text-h2: 1.25rem;   /* 20px */
+  --text-body: 1rem;    /* 16px */
+  --text-small: 0.875rem; /* 14px – meta, labels */
+
+  /* Spacing scale */
+  --spacing-space-1: 0.25rem;
+  --spacing-space-2: 0.5rem;
+  --spacing-space-3: 0.75rem;
+  --spacing-space-4: 1rem;
+  --spacing-space-6: 1.5rem;
+  --spacing-space-8: 2rem;
+
+  --radius-md: 0.5rem;
+  --radius-full: 9999px;
+}
