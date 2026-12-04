@@ -130,3 +130,15 @@ server/            Express API, zod schemas, Prisma schema + migrations
 docs/              problem statement, PRD, kết quả test
 CLAUDE.md          ngữ cảnh và luật cho Claude Code
 ```
+
+## Team & roles (from Session 6)
+
+Mỗi người nhận một vai **khác** vai cũ. Bàn giao: [docs/handover.md](docs/handover.md).
+
+| Member | Role (S1–S5) | Role (S6–S10) |
+|---|---|---|
+| _<họ tên>_ | Product/Spec owner | _<vai mới>_ |
+| _<họ tên>_ | Tech lead | _<vai mới>_ |
+| _<họ tên>_ | QA/Test lead | _<vai mới>_ |
+| _<họ tên>_ | Security & DevOps lead | _<vai mới>_ |
+| _<họ tên>_ | Reviewer | _<vai mới>_ |
