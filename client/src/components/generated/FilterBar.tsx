@@ -1,27 +1,20 @@
-import { useId } from 'react'
-import type { Member, TaskStatus } from './types'
-import { STATUS_OPTIONS, UNASSIGNED } from './taskUtils'
-import { fieldClass, labelClass, secondaryButtonClass } from './formStyles'
+import { useId } from "react";
+import type { TaskStatus } from "../../api/tasks";
+import type { TaskFilters } from "../../lib/filterTasks";
+import { STATUS_OPTIONS } from "./taskUtils";
+import { fieldClass, labelClass, secondaryButtonClass } from "./formStyles";
 
 interface FilterBarProps {
-  members: Member[]
-  assignee: string
-  status: TaskStatus | ''
-  onAssigneeChange: (value: string) => void
-  onStatusChange: (value: TaskStatus | '') => void
-  onClear: () => void
+  assigneeOptions: string[];
+  filters: TaskFilters;
+  onChange: (filters: TaskFilters) => void;
+  onClear: () => void;
 }
 
-export function FilterBar({
-  members,
-  assignee,
-  status,
-  onAssigneeChange,
-  onStatusChange,
-  onClear,
-}: FilterBarProps) {
-  const id = useId()
-  const hasFilters = assignee !== '' || status !== ''
+/** US-04: filter by assignee and status, clear both. */
+export function FilterBar({ assigneeOptions, filters, onChange, onClear }: FilterBarProps) {
+  const id = useId();
+  const hasFilters = filters.assignee !== "" || filters.status !== "";
 
   return (
     <section
@@ -34,17 +27,16 @@ export function FilterBar({
         </label>
         <select
           id={`${id}-assignee`}
-          value={assignee}
-          onChange={(e) => onAssigneeChange(e.target.value)}
+          value={filters.assignee}
+          onChange={(e) => onChange({ ...filters, assignee: e.target.value })}
           className={fieldClass}
         >
-          <option value="">Tất cả</option>
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
+          <option value="">All</option>
+          {assigneeOptions.map((name) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
-          <option value={UNASSIGNED}>Chưa giao</option>
         </select>
       </div>
 
@@ -54,11 +46,11 @@ export function FilterBar({
         </label>
         <select
           id={`${id}-status`}
-          value={status}
-          onChange={(e) => onStatusChange(e.target.value as TaskStatus | '')}
+          value={filters.status}
+          onChange={(e) => onChange({ ...filters, status: e.target.value as TaskStatus | "" })}
           className={fieldClass}
         >
-          <option value="">Tất cả</option>
+          <option value="">All</option>
           {STATUS_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -76,5 +68,5 @@ export function FilterBar({
         Clear filters
       </button>
     </section>
-  )
+  );
 }

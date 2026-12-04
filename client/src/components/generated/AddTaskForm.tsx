@@ -1,35 +1,53 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
-import type { Member, TaskInput } from './types'
-import { PlusIcon } from './Icons'
-import { fieldClass, labelClass, primaryButtonClass } from './formStyles'
+import { useId, useRef, useState, type FormEvent } from "react";
+import type { TaskInput } from "../../api/tasks";
+import { PlusIcon } from "./Icons";
+import { errorTextClass, fieldClass, labelClass, primaryButtonClass } from "./formStyles";
 
 interface AddTaskFormProps {
-  members: Member[]
-  onAdd: (input: TaskInput) => void
+  /** Existing assignee names, offered as suggestions (assignee is free text until US-06). */
+  assigneeSuggestions: string[];
+  /** Creates the task through the API; throws with the API error message on failure. */
+  onAdd: (input: TaskInput) => Promise<void>;
 }
 
-export function AddTaskForm({ members, onAdd }: AddTaskFormProps) {
-  const id = useId()
-  const [title, setTitle] = useState('')
-  const [assigneeId, setAssigneeId] = useState('')
-  const [dueDate, setDueDate] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
+/** US-01 / US-02: add a task with optional assignee and due date. */
+export function AddTaskForm({ assigneeSuggestions, onAdd }: AddTaskFormProps) {
+  const id = useId();
+  const [title, setTitle] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const dueRef = useRef<HTMLInputElement>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const trimmed = title.trim()
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = title.trim();
     if (!trimmed) {
-      setError('Vui lòng nhập tiêu đề task.')
-      titleRef.current?.focus()
-      return
+      setError("Title is required"); // no request is sent (US-01 AC2)
+      titleRef.current?.focus();
+      return;
     }
-    onAdd({ title: trimmed, assigneeId: assigneeId || null, dueDate: dueDate || null })
-    setTitle('')
-    setAssigneeId('')
-    setDueDate('')
-    setError(null)
-    titleRef.current?.focus()
+    // An impossible date (e.g. 31/02) gives value "" – do not treat it as "no due date".
+    if (dueRef.current?.validity.badInput) {
+      setError("Due date is not a valid date");
+      dueRef.current.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      await onAdd({ title: trimmed, assignee: assignee.trim() || null, dueDate: dueDate || null });
+      setTitle("");
+      setAssignee("");
+      setDueDate("");
+      setError(null);
+      titleRef.current?.focus();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -37,9 +55,9 @@ export function AddTaskForm({ members, onAdd }: AddTaskFormProps) {
       onSubmit={handleSubmit}
       noValidate
       aria-labelledby={`${id}-heading`}
-      className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+      className="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-5"
     >
-      <h2 id={`${id}-heading`} className="text-base font-semibold text-slate-900">
+      <h2 id={`${id}-heading`} className="text-h2 font-semibold text-gray-900">
         Add task
       </h2>
 
@@ -49,16 +67,19 @@ export function AddTaskForm({ members, onAdd }: AddTaskFormProps) {
             <label htmlFor={`${id}-title`} className={labelClass}>
               Title
             </label>
-            <span className="text-xs text-slate-500">Bắt buộc</span>
+            <span aria-hidden="true" className="text-caption text-gray-500">
+              Bắt buộc
+            </span>
           </div>
           <input
             ref={titleRef}
             id={`${id}-title`}
             type="text"
             value={title}
+            maxLength={120}
             onChange={(e) => {
-              setTitle(e.target.value)
-              if (error) setError(null)
+              setTitle(e.target.value);
+              if (error) setError(null);
             }}
             placeholder="VD: Vẽ wireframe màn hình đăng nhập"
             required
@@ -66,30 +87,27 @@ export function AddTaskForm({ members, onAdd }: AddTaskFormProps) {
             aria-describedby={error ? `${id}-error` : undefined}
             className={fieldClass}
           />
-          {error && (
-            <p id={`${id}-error`} className="text-sm text-red-700">
-              {error}
-            </p>
-          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${id}-assignee`} className={labelClass}>
             Assignee
           </label>
-          <select
+          <input
             id={`${id}-assignee`}
-            value={assigneeId}
-            onChange={(e) => setAssigneeId(e.target.value)}
+            type="text"
+            list={`${id}-assignees`}
+            value={assignee}
+            maxLength={50}
+            onChange={(e) => setAssignee(e.target.value)}
+            placeholder="Chưa giao"
             className={fieldClass}
-          >
-            <option value="">Chưa giao</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name}
-              </option>
+          />
+          <datalist id={`${id}-assignees`}>
+            {assigneeSuggestions.map((name) => (
+              <option key={name} value={name} />
             ))}
-          </select>
+          </datalist>
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -97,6 +115,7 @@ export function AddTaskForm({ members, onAdd }: AddTaskFormProps) {
             Due date
           </label>
           <input
+            ref={dueRef}
             id={`${id}-due`}
             type="date"
             value={dueDate}
@@ -106,12 +125,18 @@ export function AddTaskForm({ members, onAdd }: AddTaskFormProps) {
         </div>
 
         <div className="col-span-2 flex flex-col md:col-span-1 md:pt-7">
-          <button type="submit" className={primaryButtonClass}>
+          <button type="submit" disabled={saving} className={primaryButtonClass}>
             <PlusIcon />
             Add
           </button>
         </div>
       </div>
+
+      {error && (
+        <p id={`${id}-error`} role="alert" className={errorTextClass}>
+          {error}
+        </p>
+      )}
     </form>
-  )
+  );
 }

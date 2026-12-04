@@ -1,95 +1,86 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  STATUS_LABELS,
   createTask,
   deleteTask,
   listTasks,
   updateTask,
   type Task,
+  type TaskInput,
   type TaskStatus,
 } from "../api/tasks";
 import { NO_FILTERS, assigneeOptions, filterTasks, type TaskFilters } from "../lib/filterTasks";
+import { AddTaskForm } from "../components/generated/AddTaskForm";
+import { FilterBar } from "../components/generated/FilterBar";
+import { ROW_GRID, TaskRow } from "../components/generated/TaskRow";
+import {
+  TaskListEmpty,
+  TaskListError,
+  TaskListLoading,
+} from "../components/generated/TaskListStates";
+import { isOverdue, toISODate } from "../components/generated/taskUtils";
 
-interface Draft {
-  title: string;
-  assignee: string;
-  dueDate: string; // YYYY-MM-DD or ""
-  status: TaskStatus;
-}
+type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
 
-const EMPTY_DRAFT: Draft = { title: "", assignee: "", dueDate: "", status: "todo" };
-
-const toDraft = (t: Task): Draft => ({
-  title: t.title,
-  assignee: t.assignee ?? "",
-  dueDate: t.dueDate ? t.dueDate.slice(0, 10) : "",
-  status: t.status,
-});
-
-const formatDate = (iso: string | null) => {
-  if (!iso) return "—";
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
-};
-
+/**
+ * The only page. Holds the state and talks to the API (client/src/api/tasks.ts);
+ * the components in components/generated/ (from v0, Lab 06) only render.
+ */
 export function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [newTask, setNewTask] = useState<Draft>(EMPTY_DRAFT);
-  const [createError, setCreateError] = useState<string | null>(null);
-
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
-  const [editError, setEditError] = useState<string | null>(null);
-
+  const [loadState, setLoadState] = useState<LoadState>({ kind: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
   // US-04: filters apply to the list already loaded (no extra request)
   const [filters, setFilters] = useState<TaskFilters>(NO_FILTERS);
+  const [newTaskId, setNewTaskId] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const todayISO = toISODate(new Date());
   const visibleTasks = filterTasks(tasks, filters);
+  const names = assigneeOptions(tasks);
   const filtersActive = filters.assignee !== "" || filters.status !== "";
+  const overdueCount = visibleTasks.filter((t) => isOverdue(t, todayISO)).length;
 
   useEffect(() => {
+    let cancelled = false;
+    setLoadState({ kind: "loading" });
     listTasks()
-      .then(setTasks)
-      .catch((e: Error) => setLoadError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+      .then((data) => {
+        if (cancelled) return;
+        setTasks(data);
+        setLoadState({ kind: "ready" });
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setLoadState({ kind: "error", message: e.message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
-  async function handleCreate(e: FormEvent) {
-    e.preventDefault();
-    if (!newTask.title.trim()) {
-      setCreateError("Title is required"); // no request is sent (US-01 AC2)
-      return;
-    }
-    try {
-      const created = await createTask(newTask);
-      setTasks((prev) => [created, ...prev]);
-      setNewTask(EMPTY_DRAFT);
-      setCreateError(null);
-    } catch (err) {
-      setCreateError((err as Error).message);
-    }
+  useEffect(() => {
+    if (newTaskId === null) return;
+    const timer = setTimeout(() => setNewTaskId(null), 1600);
+    return () => clearTimeout(timer);
+  }, [newTaskId]);
+
+  async function handleAdd(input: TaskInput) {
+    const created = await createTask(input);
+    setTasks((prev) => [created, ...prev]); // newest first (US-01 AC1)
+    setNewTaskId(created.id);
+    setAnnouncement(`Đã thêm task “${created.title}”.`);
   }
 
-  function startEdit(task: Task) {
-    setEditingId(task.id);
-    setEditDraft(toDraft(task));
-    setEditError(null);
+  // US-03: row-level update sends only the changed field
+  async function handleStatusChange(id: number, status: TaskStatus) {
+    const updated = await updateTask(id, { status });
+    setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
   }
 
-  async function handleSave(id: number) {
-    if (!editDraft.title.trim()) {
-      setEditError("Title is required");
-      return;
-    }
-    try {
-      const updated = await updateTask(id, editDraft);
-      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
-      setEditingId(null);
-    } catch (err) {
-      setEditError((err as Error).message);
-    }
+  async function handleSave(id: number, input: TaskInput) {
+    const updated = await updateTask(id, input);
+    setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    setAnnouncement("Đã lưu thay đổi.");
   }
 
   async function handleDelete(task: Task) {
@@ -97,183 +88,106 @@ export function TasksPage() {
     try {
       await deleteTask(task.id);
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      // Do not repeat the title here: the deleted task must disappear from the page completely.
+      setAnnouncement(`Đã xóa 1 task. Còn ${tasks.length - 1} task.`);
+      headingRef.current?.focus();
     } catch (err) {
-      alert((err as Error).message);
+      window.alert((err as Error).message);
     }
   }
 
+  const ready = loadState.kind === "ready";
+
   return (
-    <main className="page">
-      <h1>TeamTask</h1>
-      <p className="subtitle">Ai đang làm gì, hạn khi nào – cho nhóm đồ án.</p>
-
-      <form className="card" onSubmit={handleCreate} noValidate>
-        <h2>Thêm task</h2>
-        <div className="fields">
-          <label>
-            Title *
-            <input
-              value={newTask.title}
-              onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
-              placeholder="VD: Viết PRD"
-              maxLength={120}
-            />
-          </label>
-          <label>
-            Assignee
-            <input
-              value={newTask.assignee}
-              onChange={(e) => setNewTask({ ...newTask, assignee: e.target.value })}
-              placeholder="VD: Lan"
-              maxLength={50}
-            />
-          </label>
-          <label>
-            Due date
-            <input
-              type="date"
-              value={newTask.dueDate}
-              onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
-            />
-          </label>
-          <button type="submit">Add</button>
-        </div>
-        {createError && (
-          <p className="error" role="alert">
-            {createError}
-          </p>
-        )}
-      </form>
-
-      <section className="card">
-        <h2>Tasks ({visibleTasks.length})</h2>
-        <div className="filters">
-          <label>
-            Filter by assignee
-            <select
-              value={filters.assignee}
-              onChange={(e) => setFilters({ ...filters, assignee: e.target.value })}
-            >
-              <option value="">All</option>
-              {assigneeOptions(tasks).map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Filter by status
-            <select
-              value={filters.status}
-              onChange={(e) =>
-                setFilters({ ...filters, status: e.target.value as TaskStatus | "" })
-              }
-            >
-              <option value="">All</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setFilters(NO_FILTERS)}
-            disabled={!filtersActive}
+    <div className="min-h-dvh bg-gray-50 text-gray-900 antialiased">
+      <header className="border-b border-gray-200 bg-white">
+        <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-3 sm:px-6">
+          <span
+            aria-hidden="true"
+            className="flex size-7 items-center justify-center rounded-md bg-primary text-caption font-bold text-white"
           >
-            Clear filters
-          </button>
+            TT
+          </span>
+          <span className="text-small font-semibold">TeamTask</span>
         </div>
-        {loading && <p>Loading…</p>}
-        {loadError && (
-          <p className="error" role="alert">
-            Không tải được danh sách: {loadError}
-          </p>
-        )}
-        {!loading && !loadError && tasks.length === 0 && (
-          <p className="muted">Chưa có task nào.</p>
-        )}
-        {tasks.length > 0 && visibleTasks.length === 0 && (
-          <p className="muted">Không có task nào khớp bộ lọc.</p>
-        )}
+      </header>
 
-        <ul className="task-list">
-          {visibleTasks.map((task) =>
-            editingId === task.id ? (
-              <li key={task.id} className="task editing">
-                <div className="fields">
-                  <input
-                    aria-label="Title"
-                    value={editDraft.title}
-                    onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })}
-                    maxLength={120}
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+        <div className="flex flex-col gap-1">
+          <h1 ref={headingRef} tabIndex={-1} className="text-h1 font-bold tracking-tight">
+            {`Tasks (${visibleTasks.length})`}
+          </h1>
+          <p className="text-small text-gray-500">
+            {ready && filtersActive
+              ? `Đang lọc: ${visibleTasks.length} / ${tasks.length} task`
+              : "Ai đang làm gì, hạn khi nào – cho nhóm đồ án."}
+            {ready && overdueCount > 0 && (
+              <span className="font-semibold text-danger">{` · ${overdueCount} quá hạn`}</span>
+            )}
+          </p>
+        </div>
+
+        <AddTaskForm assigneeSuggestions={names} onAdd={handleAdd} />
+
+        <div className="flex flex-col gap-3">
+          <FilterBar
+            assigneeOptions={names}
+            filters={filters}
+            onChange={setFilters}
+            onClear={() => setFilters(NO_FILTERS)}
+          />
+
+          <section
+            aria-label="Danh sách task"
+            aria-busy={loadState.kind === "loading"}
+            className="overflow-hidden rounded-lg border border-gray-200 bg-white"
+          >
+            {ready && visibleTasks.length > 0 && (
+              <div
+                aria-hidden="true"
+                className={`hidden border-b border-gray-200 px-5 py-2.5 text-caption font-medium tracking-wide text-gray-500 uppercase ${ROW_GRID}`}
+              >
+                <span>Task</span>
+                <span>Người làm</span>
+                <span>Hạn</span>
+                <span>Trạng thái</span>
+                <span className="text-right">Thao tác</span>
+              </div>
+            )}
+
+            {loadState.kind === "loading" && <TaskListLoading />}
+            {loadState.kind === "error" && (
+              <TaskListError
+                message={loadState.message}
+                onRetry={() => setReloadKey((k) => k + 1)}
+              />
+            )}
+            {ready && visibleTasks.length === 0 && (
+              <TaskListEmpty filtered={filtersActive && tasks.length > 0} />
+            )}
+            {ready && visibleTasks.length > 0 && (
+              <ul className="divide-y divide-gray-100">
+                {visibleTasks.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    todayISO={todayISO}
+                    isNew={task.id === newTaskId}
+                    assigneeSuggestions={names}
+                    onStatusChange={handleStatusChange}
+                    onSave={handleSave}
+                    onDelete={handleDelete}
                   />
-                  <input
-                    aria-label="Assignee"
-                    value={editDraft.assignee}
-                    onChange={(e) => setEditDraft({ ...editDraft, assignee: e.target.value })}
-                    placeholder="Assignee"
-                    maxLength={50}
-                  />
-                  <input
-                    aria-label="Due date"
-                    type="date"
-                    value={editDraft.dueDate}
-                    onChange={(e) => setEditDraft({ ...editDraft, dueDate: e.target.value })}
-                  />
-                  <select
-                    aria-label="Status"
-                    value={editDraft.status}
-                    onChange={(e) =>
-                      setEditDraft({ ...editDraft, status: e.target.value as TaskStatus })
-                    }
-                  >
-                    {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="actions">
-                  <button onClick={() => handleSave(task.id)}>Save</button>
-                  <button className="secondary" onClick={() => setEditingId(null)}>
-                    Cancel
-                  </button>
-                </div>
-                {editError && (
-                  <p className="error" role="alert">
-                    {editError}
-                  </p>
-                )}
-              </li>
-            ) : (
-              <li key={task.id} className="task">
-                <div className="info">
-                  <strong>{task.title}</strong>
-                  <span className="meta">
-                    {task.assignee ?? "Chưa giao"} · Hạn: {formatDate(task.dueDate)}
-                  </span>
-                </div>
-                <span className={`status status-${task.status}`}>
-                  {STATUS_LABELS[task.status]}
-                </span>
-                <div className="actions">
-                  <button className="secondary" onClick={() => startEdit(task)}>
-                    Edit
-                  </button>
-                  <button className="danger" onClick={() => handleDelete(task)}>
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ),
-          )}
-        </ul>
-      </section>
-    </main>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </main>
+
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+    </div>
   );
 }

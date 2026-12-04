@@ -1,110 +1,129 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { Member, Task, TaskInput, TaskStatus } from './types'
-import { formatDueDate, initials, isOverdue } from './taskUtils'
-import { StatusSelect } from './StatusSelect'
-import { CalendarIcon, PencilIcon, TrashIcon } from './Icons'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { Task, TaskInput, TaskStatus } from "../../api/tasks";
+import { formatDueDate, initials, isOverdue } from "./taskUtils";
+import { StatusSelect } from "./StatusSelect";
+import { CalendarIcon, PencilIcon, TrashIcon } from "./Icons";
 import {
+  errorTextClass,
   fieldClass,
   ghostButtonClass,
   labelClass,
   primaryButtonClass,
   secondaryButtonClass,
-} from './formStyles'
+} from "./formStyles";
 
 export const ROW_GRID =
-  'md:grid md:grid-cols-[minmax(0,1fr)_9.5rem_10rem_7.5rem_8.5rem] md:items-center md:gap-4'
+  "md:grid md:grid-cols-[minmax(0,1fr)_9.5rem_10rem_7.5rem_9rem] md:items-center md:gap-4";
 
 interface TaskRowProps {
-  task: Task
-  members: Member[]
-  todayISO: string
-  isNew: boolean
-  onStatusChange: (id: string, status: TaskStatus) => void
-  onSave: (id: string, input: TaskInput) => void
-  onRequestDelete: (task: Task) => void
+  task: Task;
+  todayISO: string;
+  isNew: boolean;
+  assigneeSuggestions: string[];
+  /** Each handler calls the API and throws with its error message on failure. */
+  onStatusChange: (id: number, status: TaskStatus) => Promise<void>;
+  onSave: (id: number, input: TaskInput) => Promise<void>;
+  onDelete: (task: Task) => void;
 }
 
 export function TaskRow({
   task,
-  members,
   todayISO,
   isNew,
+  assigneeSuggestions,
   onStatusChange,
   onSave,
-  onRequestDelete,
+  onDelete,
 }: TaskRowProps) {
-  const [editing, setEditing] = useState(false)
-  const editButtonRef = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(false)
+  const [editing, setEditing] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
 
   useEffect(() => {
-    if (wasEditing.current && !editing) editButtonRef.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
+    if (wasEditing.current && !editing) editButtonRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (editing) {
     return (
-      <li className="bg-slate-50 px-4 py-4 sm:px-5">
+      <li className="bg-gray-50 px-4 py-4 sm:px-5">
         <TaskEditForm
           task={task}
-          members={members}
+          assigneeSuggestions={assigneeSuggestions}
           onCancel={() => setEditing(false)}
-          onSave={(input) => {
-            onSave(task.id, input)
-            setEditing(false)
+          onSave={async (input) => {
+            await onSave(task.id, input);
+            setEditing(false);
           }}
         />
       </li>
-    )
+    );
   }
 
-  const assignee = members.find((m) => m.id === task.assigneeId)
-  const overdue = isOverdue(task, todayISO)
+  async function changeStatus(status: TaskStatus) {
+    setStatusSaving(true);
+    setRowError(null);
+    try {
+      await onStatusChange(task.id, status);
+    } catch (err) {
+      setRowError((err as Error).message);
+    } finally {
+      setStatusSaving(false);
+    }
+  }
+
+  const overdue = isOverdue(task, todayISO);
 
   return (
     <li
       className={`flex flex-col gap-3 px-4 py-4 transition-colors duration-700 sm:px-5 md:py-3 ${ROW_GRID} ${
-        isNew ? 'bg-teal-50' : overdue ? 'bg-red-50/60' : ''
+        isNew ? "bg-primary/10" : overdue ? "bg-danger-bg" : ""
       }`}
     >
-      <p className="min-w-0 leading-snug font-medium text-pretty text-slate-900">{task.title}</p>
+      <strong className="min-w-0 leading-snug font-medium text-pretty text-gray-900">
+        {task.title}
+      </strong>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:contents">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-small md:contents">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="sr-only">Người làm:</span>
-          {assignee ? (
+          <span className="sr-only">Người làm: </span>
+          {task.assignee ? (
             <>
               <span
                 aria-hidden="true"
-                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[0.625rem] font-semibold text-slate-600"
+                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-caption font-semibold text-gray-900"
               >
-                {initials(assignee.name)}
+                {initials(task.assignee)}
               </span>
-              <span className="truncate text-slate-700">{assignee.name}</span>
+              <span className="truncate text-gray-900">{task.assignee}</span>
             </>
           ) : (
             <>
               <span
                 aria-hidden="true"
-                className="size-6 shrink-0 rounded-full border border-dashed border-slate-300"
+                className="size-6 shrink-0 rounded-full border border-dashed border-gray-500"
               />
-              <span className="text-slate-400 italic">Chưa giao</span>
+              <span className="text-gray-500 italic">Chưa giao</span>
             </>
           )}
         </div>
 
+        <span aria-hidden="true" className="text-gray-500 md:hidden">
+          {" · "}
+        </span>
+
         <div className="flex items-center gap-2">
           <CalendarIcon
-            className={`size-4 shrink-0 md:hidden ${overdue ? 'text-red-600' : 'text-slate-400'}`}
+            className={`size-4 shrink-0 md:hidden ${overdue ? "text-danger" : "text-gray-500"}`}
           />
-          <span className="sr-only">Hạn:</span>
-          <span
-            className={`tabular-nums ${overdue ? 'font-semibold text-red-700' : 'text-slate-600'}`}
-          >
+          <span className="sr-only">{"Hạn: "}</span>
+          <span className={`tabular-nums ${overdue ? "font-semibold text-danger" : "text-gray-900"}`}>
             {formatDueDate(task.dueDate)}
           </span>
           {overdue && (
-            <span className="rounded-full bg-red-600 px-2 py-0.5 whitespace-nowrap text-[0.6875rem] font-semibold text-white">
+            <span className="rounded-full bg-danger px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-white">
               Quá hạn
             </span>
           )}
@@ -114,7 +133,8 @@ export function TaskRow({
       <div className="flex items-center justify-between gap-2 md:contents">
         <StatusSelect
           value={task.status}
-          onChange={(status) => onStatusChange(task.id, status)}
+          disabled={statusSaving}
+          onChange={changeStatus}
           ariaLabel={`Status: ${task.title}`}
         />
         <div className="flex items-center gap-1 md:justify-end">
@@ -129,53 +149,72 @@ export function TaskRow({
           </button>
           <button
             type="button"
-            onClick={() => onRequestDelete(task)}
-            className={`${ghostButtonClass} hover:bg-red-50 hover:text-red-700`}
+            onClick={() => onDelete(task)}
+            className={`${ghostButtonClass} hover:bg-danger-bg hover:text-danger`}
           >
             <TrashIcon className="size-3.5" />
             Delete
           </button>
         </div>
       </div>
+
+      {rowError && (
+        <p role="alert" className={`${errorTextClass} md:col-span-5`}>
+          {rowError}
+        </p>
+      )}
     </li>
-  )
+  );
 }
 
 interface TaskEditFormProps {
-  task: Task
-  members: Member[]
-  onSave: (input: TaskInput) => void
-  onCancel: () => void
+  task: Task;
+  assigneeSuggestions: string[];
+  onSave: (input: TaskInput) => Promise<void>;
+  onCancel: () => void;
 }
 
-function TaskEditForm({ task, members, onSave, onCancel }: TaskEditFormProps) {
-  const id = useId()
-  const [title, setTitle] = useState(task.title)
-  const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? '')
-  const [dueDate, setDueDate] = useState(task.dueDate ?? '')
-  const [error, setError] = useState<string | null>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
+function TaskEditForm({ task, assigneeSuggestions, onSave, onCancel }: TaskEditFormProps) {
+  const id = useId();
+  const [title, setTitle] = useState(task.title);
+  const [assignee, setAssignee] = useState(task.assignee ?? "");
+  const [dueDate, setDueDate] = useState(task.dueDate ? task.dueDate.slice(0, 10) : "");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const dueRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    titleRef.current?.focus()
-    titleRef.current?.select()
-  }, [])
+    titleRef.current?.focus();
+    titleRef.current?.select();
+  }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const trimmed = title.trim()
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = title.trim();
     if (!trimmed) {
-      setError('Tên task không được để trống.')
-      titleRef.current?.focus()
-      return
+      setError("Title is required");
+      titleRef.current?.focus();
+      return;
     }
-    onSave({ title: trimmed, assigneeId: assigneeId || null, dueDate: dueDate || null })
+    if (dueRef.current?.validity.badInput) {
+      setError("Due date is not a valid date");
+      dueRef.current.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave({ title: trimmed, assignee: assignee.trim() || null, dueDate: dueDate || null });
+    } catch (err) {
+      setError((err as Error).message);
+      setSaving(false);
+    }
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      onCancel()
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onCancel();
     }
   }
 
@@ -196,39 +235,37 @@ function TaskEditForm({ task, members, onSave, onCancel }: TaskEditFormProps) {
           id={`${id}-title`}
           type="text"
           value={title}
+          maxLength={120}
           onChange={(e) => {
-            setTitle(e.target.value)
-            if (error) setError(null)
+            setTitle(e.target.value);
+            if (error) setError(null);
           }}
           required
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={fieldClass}
         />
-        {error && (
-          <p id={`${id}-error`} className="text-sm text-red-700">
-            {error}
-          </p>
-        )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5">
         <label htmlFor={`${id}-assignee`} className={labelClass}>
           Assigned to
         </label>
-        <select
+        <input
           id={`${id}-assignee`}
-          value={assigneeId}
-          onChange={(e) => setAssigneeId(e.target.value)}
+          type="text"
+          list={`${id}-assignees`}
+          value={assignee}
+          maxLength={50}
+          onChange={(e) => setAssignee(e.target.value)}
+          placeholder="Chưa giao"
           className={fieldClass}
-        >
-          <option value="">Chưa giao</option>
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
+        />
+        <datalist id={`${id}-assignees`}>
+          {assigneeSuggestions.map((name) => (
+            <option key={name} value={name} />
           ))}
-        </select>
+        </datalist>
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5">
@@ -236,6 +273,7 @@ function TaskEditForm({ task, members, onSave, onCancel }: TaskEditFormProps) {
           Deadline
         </label>
         <input
+          ref={dueRef}
           id={`${id}-due`}
           type="date"
           value={dueDate}
@@ -248,10 +286,16 @@ function TaskEditForm({ task, members, onSave, onCancel }: TaskEditFormProps) {
         <button type="button" onClick={onCancel} className={secondaryButtonClass}>
           Cancel
         </button>
-        <button type="submit" className={primaryButtonClass}>
+        <button type="submit" disabled={saving} className={primaryButtonClass}>
           Save
         </button>
       </div>
+
+      {error && (
+        <p id={`${id}-error`} role="alert" className={`${errorTextClass} col-span-2 md:col-span-4`}>
+          {error}
+        </p>
+      )}
     </form>
-  )
+  );
 }
