@@ -1,11 +1,12 @@
 ---
 description: Run the Vitest suite (+ typecheck), fix failures in SOURCE code only (never tests), repeat up to 3 times
 argument-hint: [optional test file or pattern, e.g. server/tests/tasks.test.ts]
-allowed-tools: Bash(npm test) Bash(npm test *) Bash(npx vitest run *) Bash(npm run typecheck) Bash(git diff *) Bash(git status *) Read Grep Glob Edit
+allowed-tools: Bash(npm test) Bash(npm test *) Bash(npx vitest run *) Bash(npm run typecheck) Bash(git diff *) Bash(git status *) PowerShell(npm test) PowerShell(npm test *) PowerShell(npx vitest run *) PowerShell(npm run typecheck) PowerShell(git diff *) PowerShell(git status *) Read Grep Glob Edit
 ---
 Goal: make the unit + API tests green by fixing the application code, never the tests.
 
 Read CLAUDE.md first (Testing rules + Conventions).
+Run every command on its own: no `;`, `&&`, `|` or redirects (chained commands are not pre-approved and will be blocked).
 
 1. Run `npm test -- $ARGUMENTS` (with no argument this runs the whole server + client Vitest suite).
    If all tests pass, also run `npm run typecheck`. If both are green, reply with ONE line
