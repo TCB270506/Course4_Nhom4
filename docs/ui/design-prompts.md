@@ -44,18 +44,24 @@ tabs or sections on mobile; each task is a card with assignee avatar initials an
 filters on top; "Add" opens a small form at the top of the "To do" column.
 ```
 
-## Screenshots
-Save desktop + 375 px screenshots of each option as `docs/ui/option-a.png` and `docs/ui/option-b.png`
-(or `option-a-mobile.png`, `option-b-mobile.png`).
-
-## Vote (each member scores 1–3 per criterion)
-
-| Criterion (from PRD) | Option A | Option B |
+## Generated (2026-12-04, v0 "v0 Max", free plan)
+| | Option A – compact list | Option B – board by status |
 |---|---|---|
-| Main user finishes the main flow (add → assign → change status) with the fewest actions | | |
-| Most important info (who / status / due date – PRD goal "≤ 10 s") visible at once | | |
-| Works on a 375 px phone | | |
-| Easy to merge into our code (few new components/libraries, keeps E2E labels) | | |
-| **Total** | | |
+| Generation time | 6 min 23 s | 4 min 44 s |
+| Files | 14 (`TasksScreen`, `TaskRow`, `AddTaskForm`, `FilterBar`, `StatusSelect`, `ConfirmDeleteDialog`, `TaskListStates`, `Icons`, `mockTasks`, utils/types) | not downloaded (not chosen); per v0: `TasksScreen`, components/, `mockTasks`, `types`, `utils`, `index.css` |
+| Desktop | ![A desktop](option-a.jpg) | ![B desktop](option-b.jpg) |
+| 375 px | ![A mobile](option-a-mobile.jpg) | ![B mobile](option-b-mobile.jpg) |
 
-**Choice:** _<A / B / mix>_ – **Reason (1 sentence, reused in the PR):** _<…>_
+## Vote (1–3 per criterion)
+> First pass scored by the agent from the screenshots + generated code; each member should confirm or change it.
+
+| Criterion (from PRD) | Option A | Option B | Why |
+|---|---|---|---|
+| Main flow (add → assign → change status) with the fewest actions | 3 | 2 | A: form always visible, 1 click "Add"; B: "Add" opens the form first (2 clicks) |
+| Who / status / due date visible at once (PRD goal ≤ 10 s) | 3 | 2 | A: all 5 tasks in one table with columns; B: tasks split over 3 columns, To do column needs scrolling |
+| Works on a 375 px phone | 2 | 3 | both stack into cards; A pushes the list below the add form, B keeps the list higher |
+| Easy to merge (few new parts, keeps E2E labels and newest-first order) | 3 | 1 | B has two "Add" buttons and two "Delete" buttons (E2E `getByRole("button", { name: "Add" })` becomes ambiguous) and groups by status, which breaks the "newest task is the first list item" check (US-01 AC1) |
+| **Total** | **11** | **8** | |
+
+**Choice: Option A** (compact list), keeping the overdue counter idea that both options have.
+**Reason (for the PR):** fewest clicks to add and update a task and every task's owner/status/due date visible in one view, while keeping our E2E labels and newest-first list order.
